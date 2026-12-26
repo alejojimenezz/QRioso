@@ -26,7 +26,6 @@ a = Analysis(
         'PIL._tkinter_finder',
         'qrcode.image.svg',
         'qrcode.image.pure',
-        'segno',
     ],
     hookspath=[],
     hooksconfig={},
