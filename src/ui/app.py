@@ -1,4 +1,4 @@
-import io
+import sys
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox
@@ -14,13 +14,13 @@ from src.generator.config import (
     APP_WIDTH,
     DEFAULT_OUTPUT_DIR,
 )
+from src.generator.filenames import safe_filename, unique_path
 from src.generator.qr_engine import QRGenerator
+from src.resources import resource_path
 from src.ui.settings import SettingsPanel
-
 
 ctk.set_appearance_mode(APP_APPEARANCE)
 ctk.set_default_color_theme(APP_COLOR_THEME)
-
 
 class QRiosoApp(ctk.CTk):
     def __init__(self):
@@ -29,13 +29,25 @@ class QRiosoApp(ctk.CTk):
         self.title(APP_NAME)
         self.geometry(f"{APP_WIDTH}x{APP_HEIGHT}")
         self.resizable(False, False)
-        self.iconbitmap("../assets/icon.ico")
+        self._set_icon()
 
         self._output_dir = DEFAULT_OUTPUT_DIR
         self._preview_job = None
 
         self._build_layout()
         self._schedule_preview()
+
+    # Icon
+    
+    def _set_icon(self):
+        try:
+            if sys.platform == "win32":
+                self.iconbitmap(str(resource_path("assets/icon.ico")))
+            else:
+                self._icon = tk.PhotoImage(file=str(resource_path("assets/icon.png")))
+                self.iconphoto(True, self._icon)
+        except tk.TclError:
+            pass  # Sin ícono, pero la app abre igual
 
     # Layout
 
@@ -211,7 +223,7 @@ class QRiosoApp(ctk.CTk):
             self._path_entry.configure(state="disabled")
 
     def _open_output_folder(self):
-        import subprocess, sys
+        import subprocess
         self._output_dir.mkdir(parents=True, exist_ok=True)
         if sys.platform == "win32":
             subprocess.Popen(["explorer", str(self._output_dir)])
