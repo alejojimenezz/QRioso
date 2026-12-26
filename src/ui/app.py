@@ -204,7 +204,7 @@ class QRiosoApp(ctk.CTk):
         fmt = params["fmt"]
 
         # File name
-        safe_name = self._safe_filename(params["data"])
+        safe_name = safe_filename(params["data"])
         output_path = self._output_dir / f"{safe_name}.{fmt}"
 
         try:
@@ -244,11 +244,3 @@ class QRiosoApp(ctk.CTk):
             subprocess.Popen(["explorer", str(self._output_dir)])
         else:
             subprocess.Popen(["xdg-open", str(self._output_dir)])
-
-    # Utilities
-    @staticmethod
-    def _safe_filename(data: str, max_len: int = 40) -> str:
-        name = data.replace("https://", "").replace("http://", "")
-        for ch in r'\/:*?"<>|. ':
-            name = name.replace(ch, "_")
-        return name[:max_len] or "qr_code"
