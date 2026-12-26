@@ -29,6 +29,7 @@ class QRiosoApp(ctk.CTk):
         self.title(APP_NAME)
         self.geometry(f"{APP_WIDTH}x{APP_HEIGHT}")
         self.resizable(False, False)
+        self.iconbitmap("../assets/icon.ico")
 
         self._output_dir = DEFAULT_OUTPUT_DIR
         self._preview_job = None
