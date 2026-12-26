@@ -34,6 +34,10 @@ class QRiosoApp(ctk.CTk):
         self._output_dir = DEFAULT_OUTPUT_DIR
         self._preview_job = None
 
+        self._blank_image = ctk.CTkImage(
+            Image.new("RGBA", (200, 200), (0, 0, 0, 0)), size=(200, 200)
+        )
+
         self._build_layout()
         self._schedule_preview()
 
@@ -90,6 +94,7 @@ class QRiosoApp(ctk.CTk):
             text="Vista previa",
             text_color=("gray50", "gray60"),
             font=ctk.CTkFont(size=11),
+            wraplength=240,
         )
         self._status_label.grid(row=1, column=0, pady=(0, 6))
 
@@ -151,7 +156,17 @@ class QRiosoApp(ctk.CTk):
         self._preview_job = self.after(400, self._render_preview)
 
     def _render_preview(self):
+        self._preview_job = None
         params = self.settings.get_params()
+        
+        if not params["data"].strip():
+            self._preview_label.configure(image=self._blank_image, text="")
+            self._status_label.configure(
+                text="Escribe un texto o URL para generar el QR",
+                text_color=("gray50", "gray60"),
+            )
+            return
+        
         try:
             gen = QRGenerator(
                 box_size=params["box_size"],
@@ -177,7 +192,7 @@ class QRiosoApp(ctk.CTk):
                 text_color=("gray50", "gray60"),
             )
         except Exception as e:
-            self._preview_label.configure(image=None, text="—")
+            self._preview_label.configure(image=self._blank_image, text="")
             self._status_label.configure(
                 text=str(e),
                 text_color=("red", "#FF6B6B"),
