@@ -2,6 +2,7 @@ import qrcode
 import qrcode.image.svg
 from pathlib import Path
 from PIL import Image, ImageColor, ImageDraw
+from qrcode.exceptions import DataOverflowError
 from qrcode.image.styledpil import StyledPilImage
 from qrcode.image.styles.colormasks import SolidFillColorMask
 from qrcode.image.styles.moduledrawers.pil import (
@@ -30,6 +31,9 @@ SVG_DOT_STYLES = {
 }
 
 DOT_STYLES = list(PNG_DOT_STYLES.keys())
+
+def available_dot_styles(fmt: str) -> list[str]:
+    return list(SVG_DOT_STYLES if fmt == "svg" else PNG_DOT_STYLES)
 
 EYE_STYLES = {
     "Cuadrado": 0.0,
@@ -119,7 +123,13 @@ class QRGenerator:
             border=self.border,
         )
         qr.add_data(data)
-        qr.make(fit=True)
+        try:
+            qr.make(fit=True)
+        except (ValueError, DataOverflowError) as e:
+            raise ValueError(
+                "El contenido es demasiado largo para un QR."
+                "Acórtalo o baja la corrección de error."
+            ) from e
         return qr
 
     @property
@@ -187,10 +197,20 @@ class QRGenerator:
             image_factory=qrcode.image.svg.SvgPathImage,
             module_drawer=SVG_DOT_STYLES[self.dot_style](),
         )
+        self._apply_svg_colors(img)
         if self.eye_radius > 0:
             self._append_eyes_svg(img, qr)
         with open(path, "wb") as f:
             img.save(f)
+
+    def _apply_svg_colors(self, img) -> None:
+        img.path.set("fill", self.fill_color)
+        xml = qrcode.image.svg.ET
+        background = xml.Element(
+            xml.QName("rect"),
+            {"width": "100%", "height": "100%", "fill": self.back_color},
+        )
+        img._img.insert(0, background)
 
     def _clear_eyes(self, qr) -> None:
         for col, row in self._eye_origins(qr):

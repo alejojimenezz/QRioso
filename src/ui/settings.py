@@ -18,7 +18,7 @@ from src.generator.config import (
     DEFAULT_FORMAT,
 )
 
-from src.generator.qr_engine import DOT_STYLES, EYE_STYLES
+from src.generator.qr_engine import EYE_STYLES, available_dot_styles
 
 class SettingsPanel(ctk.CTkFrame):
 
@@ -89,12 +89,13 @@ class SettingsPanel(ctk.CTkFrame):
 
         # Estilo de puntos
         row = self._section_label("Estilo de puntos", row)
-        ctk.CTkOptionMenu(
+        self._dot_menu = ctk.CTkOptionMenu(
             self,
-            values=DOT_STYLES,
+            values=available_dot_styles(self._fmt_var.get()),
             variable=self._dot_var,
-            command=lambda _:self._on_change(),
-        ).grid(row=row, column=0, sticky="ew", pady=(0,10))
+            command=lambda _: self._on_change(),
+        )
+        self._dot_menu.grid(row=row, column=0, sticky="ew", pady=(0, 10))
         row += 1
 
         # Estilo de eyes
@@ -141,6 +142,8 @@ class SettingsPanel(ctk.CTkFrame):
             def handler():
                 var.set(v.lower() if key == "fmt" else v)
                 self._refresh_segmented(frame, values, var, key)
+                if key == "fmt":
+                    self.sync_dot_styles()
                 self._on_change()
             return handler
 
@@ -168,6 +171,12 @@ class SettingsPanel(ctk.CTkFrame):
                 fg_color=("gray75", "gray30") if not is_active else ctk.ThemeManager.theme["CTkButton"]["fg_color"],
                 text_color=("gray20", "gray90") if not is_active else ctk.ThemeManager.theme["CTkButton"]["text_color"],
             )
+
+    def _sync_dot_styles(self):
+        styles = available_dot_styles(self._fmt_var.get())
+        self._dot_menu.configure(values=styles)
+        if self._dot_var.get() not in styles:
+            self._dot_var.set(DEFAULT_DOT_STYLE)
 
     def _slider(self, var: ctk.IntVar, from_: int, to: int, unit: str, row: int) -> int:
         frame = ctk.CTkFrame(self, fg_color="transparent")
