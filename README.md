@@ -10,12 +10,12 @@ QR code generator project with GUI, developed using `uv` as the Python manager, 
 
 - [QRioso](#qrioso)
   - [User guide](#user-guide)
+    - [Error correction](#error-correction)
   - [Build settings](#build-settings)
     - [Python version](#python-version)
     - [Used libraries and dependencies](#used-libraries-and-dependencies)
-      - [CustomTkinter (Not yet used)](#customtkinter-not-yet-used)
+      - [CustomTkinter](#customtkinter)
       - [QRcode](#qrcode)
-      - [Segno (Not yet used)](#segno-not-yet-used)
       - [PyInstaller](#pyinstaller)
       - [Pytest](#pytest)
   - [Build guide](#build-guide)
@@ -29,7 +29,13 @@ QR code generator project with GUI, developed using `uv` as the Python manager, 
 
 ## User guide
 
-<!-- TODO -->
+To open the app you should only need to double click / execute the applicaction (.exe) file.
+
+As of release [0.1.1](CHANGELOG.md), the user will be able to easily and intuitively (hopefully) generate QR codes from text and URLs, with some options to change the generated file (PNG by default with pixel and border size) and visually customize said QR codes. More options to come in future updates.
+
+### Error correction
+
+The more error correction, the more readability it maintains as the QR wears out if it is printed out.
 
 ## Build settings
 
@@ -41,17 +47,13 @@ Project built and tested using Python 3.11.15.
 
 These may change as the project progresses.
 
-#### CustomTkinter (Not yet used)
+#### CustomTkinter
 
 v5.2.0. GUI's chosen library.
 
 #### QRcode
 
 v7.4.2 as the code's generator, combined with the `pillow` v10.0.0 dependency for image manipulation
-
-#### Segno (Not yet used)
-
-v1.6.0 To aid in SVG format output
 
 #### PyInstaller
 
@@ -125,7 +127,7 @@ Unit tests for the qr code generator.
 | Output folder    | ~/Documents/qrioso |
 | Format           | PNG                |
 | Box size         | 10 px              |
-| Border           | 4 px               |
+| Border           | 2 px               |
 | Dot style        | Square             |
 | Eye style        | Square             |
 | Error correction | M ~15%             |
@@ -133,7 +135,7 @@ Unit tests for the qr code generator.
 | QR background    | White              |
 |                  |                    |
 | **UI**           |                    |
-| Width            | 600                |
-| Height           | 520                |
+| Width            | 950                |
+| Height           | 650                |
 | Appearance       | System set         |
 | Color theme      | Blue               |
