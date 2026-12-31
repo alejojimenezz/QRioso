@@ -18,7 +18,11 @@ from src.generator.config import (
     DEFAULT_FORMAT,
 )
 
-from src.generator.qr_engine import EYE_STYLES, available_dot_styles
+from src.generator.qr_engine import (
+    ERROR_CORRECTION_LEVELS,
+    EYE_STYLES,
+    available_dot_styles,
+)
 
 class SettingsPanel(ctk.CTkFrame):
 
@@ -47,10 +51,8 @@ class SettingsPanel(ctk.CTkFrame):
         self.grid_columnconfigure(0, weight=1)
         row = 0
 
-        # Section title
+        # Content
         row = self._section_label("Contenido", row)
-
-        # URL field
         ctk.CTkEntry(
             self,
             textvariable=self._data_var,
@@ -58,66 +60,87 @@ class SettingsPanel(ctk.CTkFrame):
             height=36,
         ).grid(row=row, column=0, sticky="ew", pady=(0, 12))
         row += 1
-
         row = self._divider(row)
 
         # Output format
         row = self._section_label("Formato de salida", row)
         row = self._segmented("fmt", ["PNG", "SVG"], self._fmt_var, row)
-
-        row = self._divider(row)
-
-        # Module size
-        row = self._section_label("Tamaño de módulo", row)
-        row = self._slider(
-            var=self._box_var,
-            from_=BOX_SIZE_MIN,
-            to=BOX_SIZE_MAX,
-            unit=" px",
-            row=row,
-        )
-
-        # Margin
-        row = self._section_label("Margen", row)
-        row = self._slider(
-            var=self._border_var,
-            from_=BORDER_MIN,
-            to=BORDER_MAX,
-            unit="",
-            row=row,
-        )
-
-        # Estilo de puntos
-        row = self._section_label("Estilo de puntos", row)
-        self._dot_menu = ctk.CTkOptionMenu(
-            self,
-            values=available_dot_styles(self._fmt_var.get()),
-            variable=self._dot_var,
-            command=lambda _: self._on_change(),
-        )
-        self._dot_menu.grid(row=row, column=0, sticky="ew", pady=(0, 10))
-        row += 1
-
-        # Estilo de eyes
-        row = self._section_label("Estilo de ojos", row)
-        row = self._segmented("eye", list(EYE_STYLES.keys()), self._eye_var, row)
-
-
-        # Error correction
-        row = self._section_label("Corrección de error", row)
-        row = self._segmented("ec", ["L ~7%", "M ~15%", "Q ~25%", "H ~30%"], self._ec_var, row)
-
         row = self._divider(row)
 
         # Colors
         row = self._section_label("Colores", row)
         row = self._color_pickers(row)
+        row = self._divider(row)
+
+        # Advanced options (collapsed by default)
+        self._advanced_button = ctk.CTkButton(
+            self,
+            text="▸  Opciones avanzadas",
+            height=32,
+            anchor="w",
+            fg_color="transparent",
+            hover_color=("gray85", "gray25"),
+            text_color=("gray20", "gray90"),
+            command=self._toggle_advanced,
+        )
+        self._advanced_button.grid(row=row, column=0, sticky="ew")
+        row += 1
+
+        self._advanced = ctk.CTkFrame(self, fg_color="transparent")
+        self._advanced.grid(row=row, column=0, sticky="ew", pady=(8, 0))
+        self._build_advanced(self._advanced)
+        self._advanced.grid_remove()
+
+    def _build_advanced(self, parent):
+        parent.grid_columnconfigure((0, 1), weight=1, uniform="advanced")
+
+        left = ctk.CTkFrame(parent, fg_color="transparent")
+        left.grid(row=0, column=0, sticky="new", padx=(0, 8))
+        left.grid_columnconfigure(0, weight=1)
+
+        right = ctk.CTkFrame(parent, fg_color="transparent")
+        right.grid(row=0, column=1, sticky="new", padx=(8, 0))
+        right.grid_columnconfigure(0, weight=1)
+
+        bottom = ctk.CTkFrame(parent, fg_color="transparent")
+        bottom.grid(row=1, column=0, columnspan=2, sticky="ew")
+        bottom.grid_columnconfigure(0, weight=1)
+
+        # Left: module size and dot style
+        row = self._section_label("Tamaño de módulo", 0, left)
+        row = self._slider(self._box_var, BOX_SIZE_MIN, BOX_SIZE_MAX, " px", row, left)
+        row = self._section_label("Estilo de puntos", row, left)
+        self._dot_menu = ctk.CTkOptionMenu(
+            left,
+            values=available_dot_styles(self._fmt_var.get()),
+            variable=self._dot_var,
+            command=lambda _: self._on_change(),
+        )
+        self._dot_menu.grid(row=row, column=0, sticky="ew", pady=(0, 10))
+
+        # Right: margin and eye style
+        row = self._section_label("Margen", 0, right)
+        row = self._slider(self._border_var, BORDER_MIN, BORDER_MAX, "", row, right)
+        row = self._section_label("Estilo de ojos", row, right)
+        self._segmented("eye", list(EYE_STYLES), self._eye_var, row, right)
+
+        # Bottom: error correction
+        row = self._section_label("Corrección de error", 0, bottom)
+        self._segmented("ec", list(ERROR_CORRECTION_LEVELS), self._ec_var, row, bottom)
+
+    def _toggle_advanced(self):
+        if self._advanced.winfo_ismapped():
+            self._advanced.grid_remove()
+            self._advanced_button.configure(text="▸  Opciones avanzadas")
+        else:
+            self._advanced.grid()
+            self._advanced_button.configure(text="▾  Opciones avanzadas")
 
     # Reusable widgets
 
-    def _section_label(self, text: str, row: int) -> int:
+    def _section_label(self, text: str, row: int, parent=None) -> int:
         ctk.CTkLabel(
-            self,
+            parent or self,
             text=text,
             font=ctk.CTkFont(size=11),
             text_color=("gray40", "gray60"),
@@ -131,9 +154,9 @@ class SettingsPanel(ctk.CTkFrame):
         )
         return row + 1
 
-    def _segmented(self, key: str, values: list, var: ctk.StringVar, row: int) -> int:
+    def _segmented(self, key: str, values: list, var: ctk.StringVar, row: int, parent=None) -> int:
         """Botones segmentados que actúan como selector exclusivo."""
-        frame = ctk.CTkFrame(self, fg_color="transparent")
+        frame = ctk.CTkFrame(parent or self, fg_color="transparent")
         frame.grid(row=row, column=0, sticky="ew", pady=(0, 10))
         for i in range(len(values)):
             frame.grid_columnconfigure(i, weight=1)
@@ -153,6 +176,7 @@ class SettingsPanel(ctk.CTkFrame):
             btn = ctk.CTkButton(
                 frame,
                 text=val,
+                width=60,
                 height=30,
                 font=ctk.CTkFont(size=12),
                 fg_color=("gray75", "gray30") if not is_active else None,
@@ -178,8 +202,8 @@ class SettingsPanel(ctk.CTkFrame):
         if self._dot_var.get() not in styles:
             self._dot_var.set(DEFAULT_DOT_STYLE)
 
-    def _slider(self, var: ctk.IntVar, from_: int, to: int, unit: str, row: int) -> int:
-        frame = ctk.CTkFrame(self, fg_color="transparent")
+    def _slider(self, var: ctk.IntVar, from_: int, to: int, unit: str, row: int, parent=None) -> int:
+        frame = ctk.CTkFrame(parent or self, fg_color="transparent")
         frame.grid(row=row, column=0, sticky="ew", pady=(0, 10))
         frame.grid_columnconfigure(0, weight=1)
 
