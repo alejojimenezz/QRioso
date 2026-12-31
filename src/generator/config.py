@@ -6,7 +6,7 @@ DEFAULT_OUTPUT_DIR = Path.home() / "Documents" / "qrioso"
 # QR parameters
 DEFAULT_FORMAT          = "png"
 DEFAULT_BOX_SIZE        = 10
-DEFAULT_BORDER          = 2
+DEFAULT_BORDER          = 4
 DEFAULT_DOT_STYLE       = "Cuadrado"
 DEFAULT_EYE_STYLE       = "Cuadrado"
 EYE_RADIUS_MAX          = 0.3
