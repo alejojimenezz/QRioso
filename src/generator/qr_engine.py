@@ -62,7 +62,7 @@ class QRGenerator:
     def __init__(
         self,
         box_size: int = 10,
-        border: int = 2,
+        border: int = 4,
         dot_style: str = "Cuadrado",
         eye_style: str = "Cuadrado",
         error_correction: str = "M ~15%",
@@ -83,6 +83,11 @@ class QRGenerator:
             raise ValueError(
                 f"Invalid correction level: '{error_correction}'. "
                 f"Use from: {list(ERROR_CORRECTION_LEVELS.keys())}"
+            )
+
+        if ImageColor.getrgb(fill_color) == ImageColor.getrgb(back_color):
+            raise ValueError(
+                "Los módulos y el fondo no pueden ser del mismo color."
             )
 
         self.box_size = box_size
