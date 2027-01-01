@@ -1,6 +1,6 @@
 import pytest
 
-from src.generator.filenames import MAX_NAME_LENGTH, safe_filename, unique_path
+from src.generator.filenames import MAX_NAME_LENGTH, safe_filename, custom_filename, unique_path
 from src.resources import resource_path
 
 
@@ -34,3 +34,18 @@ def test_no_sobrescribe(tmp_path):
 def test_icono_existe_desde_cualquier_carpeta(icono, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     assert resource_path(icono).is_file()
+
+@pytest.mark.parametrize(
+    "escrito, esperado",
+    [
+        ("Menú mesa 1.2", "Menú mesa 1.2"),
+        ("tarjeta.PNG", "tarjeta"),
+        ("a/b:c", "a_b_c"),
+        ("con", "qr_con"),
+        ("con.menu", "qr_con.menu"),
+        ("   ", ""),
+        ("..", ""),
+    ],
+)
+def test_nombre_personalizado(escrito, esperado):
+    assert custom_filename(escrito) == esperado
