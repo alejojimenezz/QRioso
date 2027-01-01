@@ -14,10 +14,18 @@ from src.generator.config import (
     APP_WIDTH,
     DEFAULT_OUTPUT_DIR,
 )
-from src.generator.filenames import safe_filename, unique_path
+from src.generator.filenames import custom_filename, safe_filename, unique_path
+from src.generator.legibility import legibility_warnings
 from src.generator.qr_engine import QRGenerator
 from src.resources import resource_path
+from src.ui.clipboard import copy_image
 from src.ui.settings import SettingsPanel
+
+SUCCESS_COLOR    = "#2E7D32"
+ERROR_COLOR      = "#C62828"
+ERROR_TEXT_COLOR = ("red", "#FF6B6B")
+WARNING_COLOR    = ("#B45309", "#FBBF24")
+FEEDBACK_MS      = 1500
 
 ctk.set_appearance_mode(APP_APPEARANCE)
 ctk.set_default_color_theme(APP_COLOR_THEME)
@@ -56,8 +64,8 @@ class QRiosoApp(ctk.CTk):
     # Layout
 
     def _build_layout(self):
-        self.grid_columnconfigure(0, weight=3)
-        self.grid_columnconfigure(1, weight=2)
+        self.grid_columnconfigure(0, weight=3, uniform="main")
+        self.grid_columnconfigure(1, weight=2, uniform="main")
         self.grid_rowconfigure(0, weight=1)
 
         # Left panel: Settings
@@ -98,17 +106,42 @@ class QRiosoApp(ctk.CTk):
         )
         self._status_label.grid(row=1, column=0, pady=(0, 6))
 
-        # Output path
+        self._warning_label = ctk.CTkLabel(
+            self._preview_frame,
+            text="",
+            text_color=WARNING_COLOR,
+            font=ctk.CTkFont(size=11),
+            wraplength=240,
+        )
+        self._warning_label.grid(row=2, column=0, padx=8, pady=(0, 8))
+        self._warning_label.grid_remove()
+
+        # File name and output path
         path_frame = ctk.CTkFrame(panel, fg_color="transparent")
         path_frame.grid(row=1, column=0, sticky="ew", pady=(10, 0))
         path_frame.grid_columnconfigure(0, weight=1)
 
         ctk.CTkLabel(
             path_frame,
-            text="Guardar en",
+            text="Nombre del archivo",
             font=ctk.CTkFont(size=11),
             text_color=("gray40", "gray60"),
         ).grid(row=0, column=0, columnspan=2, sticky="w")
+
+        self._name_entry = ctk.CTkEntry(
+            path_frame,
+            placeholder_text="Automático",
+            font=ctk.CTkFont(size=11),
+            height=30,
+        )
+        self._name_entry.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(0, 4))
+
+        ctk.CTkLabel(
+            path_frame,
+            text="Guardar en",
+            font=ctk.CTkFont(size=11),
+            text_color=("gray40", "gray60"),
+        ).grid(row=2, column=0, columnspan=2, sticky="w")
 
         self._path_entry = ctk.CTkEntry(
             path_frame,
@@ -117,7 +150,7 @@ class QRiosoApp(ctk.CTk):
         )
         self._path_entry.insert(0, str(self._output_dir))
         self._path_entry.configure(state="disabled")
-        self._path_entry.grid(row=1, column=0, sticky="ew", padx=(0, 6))
+        self._path_entry.grid(row=3, column=0, sticky="ew", padx=(0, 6))
 
         ctk.CTkButton(
             path_frame,
@@ -126,16 +159,26 @@ class QRiosoApp(ctk.CTk):
             height=30,
             font=ctk.CTkFont(size=11),
             command=self._choose_directory,
-        ).grid(row=1, column=1)
+        ).grid(row=3, column=1)
 
         # Action buttons
-        ctk.CTkButton(
+        self._save_button = ctk.CTkButton(
             panel,
             text="Guardar QR",
             height=38,
             font=ctk.CTkFont(size=13, weight="bold"),
             command=self._generate_and_save,
-        ).grid(row=2, column=0, sticky="ew", pady=(10, 4))
+        )
+        self._save_button.grid(row=2, column=0, sticky="ew", pady=(10, 4))
+
+        self._copy_button = ctk.CTkButton(
+            panel,
+            text="Copiar imagen (PNG)",
+            height=30,
+            font=ctk.CTkFont(size=11),
+            command=self._copy_to_clipboard,
+        )
+        self._copy_button.grid(row=3, column=0, sticky="ew", pady=(0, 4))
 
         ctk.CTkButton(
             panel,
@@ -146,7 +189,7 @@ class QRiosoApp(ctk.CTk):
             border_width=1,
             text_color=("gray30", "gray70"),
             command=self._open_output_folder,
-        ).grid(row=3, column=0, sticky="ew")
+        ).grid(row=4, column=0, sticky="ew")
 
     # Real-time preview
 
@@ -158,72 +201,113 @@ class QRiosoApp(ctk.CTk):
     def _render_preview(self):
         self._preview_job = None
         params = self.settings.get_params()
-        
+
         if not params["data"].strip():
             self._preview_label.configure(image=self._blank_image, text="")
-            self._status_label.configure(
-                text="Escribe un texto o URL para generar el QR",
-                text_color=("gray50", "gray60"),
-            )
+            self._set_status("Escribe un texto o URL")
+            self._show_warnings([])
             return
-        
-        try:
-            gen = QRGenerator(
-                box_size=params["box_size"],
-                border=params["border"],
-                dot_style=params["dot_style"],
-                eye_style=params["eye_style"],
-                error_correction=params["error_correction"],
-                fill_color=params["fill_color"],
-                back_color=params["back_color"],
-            )
-            # img = gen._build_qr(params["data"]).make_image(
-            #     fill_color=params["fill_color"],
-            #     back_color=params["back_color"],
-            # ).get_image()
-            img = gen.build_pil_image(params["data"]).get_image()
 
+        try:
+            img = self._build_generator(params).build_pil_image(params["data"]).get_image()
             img.thumbnail((200, 200), Image.LANCZOS)
 
             ctk_img = ctk.CTkImage(light_image=img, dark_image=img, size=(200, 200))
             self._preview_label.configure(image=ctk_img, text="")
-            self._status_label.configure(
-                text="Vista previa",
-                text_color=("gray50", "gray60"),
+            self._set_status("Vista previa")
+            self._show_warnings(
+                legibility_warnings(
+                    params["fill_color"], params["back_color"], params["border"]
+                )
             )
         except Exception as e:
             self._preview_label.configure(image=self._blank_image, text="")
-            self._status_label.configure(
-                text=str(e),
-                text_color=("red", "#FF6B6B"),
-            )
+            self._set_status(str(e), ERROR_TEXT_COLOR)
+            self._show_warnings([])
+
+    def _set_status(self, text: str, color=("gray50", "gray60")):
+        self._status_label.configure(text=text, text_color=color)
+
+    def _show_warnings(self, warnings: list[str]):
+        if warnings:
+            self._warning_label.configure(text="\n".join(warnings))
+            self._warning_label.grid()
+        else:
+            self._warning_label.grid_remove()
 
     # Actions
+    @staticmethod
+    def _build_generator(params: dict) -> QRGenerator:
+        return QRGenerator(
+            box_size=params["box_size"],
+            border=params["border"],
+            dot_style=params["dot_style"],
+            eye_style=params["eye_style"],
+            error_correction=params["error_correction"],
+            fill_color=params["fill_color"],
+            back_color=params["back_color"],
+        )
+
     def _generate_and_save(self):
         params = self.settings.get_params()
-        fmt = params["fmt"]
-
-        # File name
-        safe_name = safe_filename(params["data"])
-        output_path = self._output_dir / f"{safe_name}.{fmt}"
-
         try:
-            gen = QRGenerator(
-                box_size=params["box_size"],
-                border=params["border"],
-                dot_style=params["dot_style"],
-                eye_style=params["eye_style"],
-                error_correction=params["error_correction"],
-                fill_color=params["fill_color"],
-                back_color=params["back_color"],
-            )
-            saved = gen.generate(params["data"], output_path)
-            messagebox.showinfo(
-                "QR generado",
-                f"Archivo guardado en:\n{saved}",
-            )
+            output_path = self._resolve_output_path(params)
+            if output_path is None:
+                return
+            saved = self._build_generator(params).generate(params["data"], output_path)
         except Exception as e:
-            messagebox.showerror("Error al generar", str(e))
+            self._flash_button(self._save_button, "No se pudo guardar", ERROR_COLOR)
+            self._set_status(str(e), ERROR_TEXT_COLOR)
+        else:
+            self._flash_button(self._save_button, "Guardado", SUCCESS_COLOR)
+            self._set_status(f"Guardado como {saved.name}")
+
+    def _resolve_output_path(self, params: dict) -> Path | None:
+        """Ruta donde guardar, o None si el usuario cancela."""
+        custom_name = custom_filename(self._name_entry.get())
+        name = custom_name or safe_filename(params["data"])
+        path = self._output_dir / f"{name}.{params['fmt']}"
+
+        if not custom_name or not path.exists():
+            return unique_path(path)
+
+        replace = messagebox.askyesnocancel(
+            "El archivo ya existe",
+            f"Ya existe «{path.name}» en esta carpeta.\n\n"
+            "Sí: reemplazarlo\n"
+            "No: guardar una copia con otro número",
+            icon="warning",
+        )
+        if replace is None:
+            return None
+        return path if replace else unique_path(path)
+
+    def _copy_to_clipboard(self):
+        params = self.settings.get_params()
+        try:
+            if not params["data"].strip():
+                raise ValueError("Escribe un texto o URL")
+            img = self._build_generator(params).build_pil_image(params["data"]).get_image()
+            copy_image(img)
+        except Exception as e:
+            self._flash_button(self._copy_button, "No se pudo copiar", ERROR_COLOR)
+            self._set_status(str(e), ERROR_TEXT_COLOR)
+        else:
+            self._flash_button(self._copy_button, "Copiado al portapapeles", SUCCESS_COLOR)
+
+    def _flash_button(self, button: ctk.CTkButton, text: str, color: str):
+        """Muestra el resultado en el botón y luego lo deja como estaba."""
+        original_text = button.cget("text")
+        original_color = button.cget("fg_color")
+        button.configure(
+            text=text, fg_color=color, text_color_disabled="white", state="disabled"
+        )
+        self.after(
+            FEEDBACK_MS,
+            lambda: button.configure(
+                text=original_text, fg_color=original_color, state="normal"
+            ),
+        )
 
     def _choose_directory(self):
         chosen = filedialog.askdirectory(
